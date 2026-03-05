@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc de Situacions Quotidianes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #f0fdf4;
+        }
+
+        .card-shadow {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .transition-all {
+            transition: all 0.3s ease;
+        }
+
+        .dialogue-text {
+            line-height: 1.8;
+            font-size: 1.1rem;
+        }
+
+        .speaker-a { color: #15803d; font-weight: 600; }
+        .speaker-b { color: #1d4ed8; font-weight: 600; }
+        
+        /* Animació suau per a les transicions */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 md:p-8 text-slate-800">
+
+    <!-- Header -->
+    <header class="text-center mb-8">
+        <h1 class="text-4xl font-bold text-green-700 mb-2">On som?</h1>
+        <p class="text-lg text-green-600">Llegeix els diàlegs i identifica la situació quotidiana. El joc no s'acaba mai!</p>
+    </header>
+
+    <main class="w-full max-w-3xl bg-white rounded-3xl p-6 md:p-10 card-shadow fade-in">
+        
+        <!-- Game Screen -->
+        <div id="game-container">
+            <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                <span id="progress-text" class="bg-green-100 text-green-800 px-4 py-1 rounded-full font-semibold">Situació 1</span>
+                <div class="flex gap-2">
+                    <span id="streak-text" class="bg-orange-100 text-orange-800 px-4 py-1 rounded-full font-semibold">Ratxa: 0 🔥</span>
+                    <span id="score-text" class="bg-blue-100 text-blue-800 px-4 py-1 rounded-full font-semibold">Total: 0</span>
+                </div>
+            </div>
+
+            <div id="dialogue-box" class="bg-gray-50 rounded-2xl p-8 mb-8 border-2 border-dashed border-green-200 min-h-[250px] flex flex-col justify-center text-gray-700 dialogue-text shadow-inner">
+                <!-- El diàleg apareixerà aquí -->
+            </div>
+
+            <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Els botons apareixeran aquí -->
+            </div>
+        </div>
+
+        <!-- Result Screen (Intermèdia) -->
+        <div id="result-container" class="hidden text-center py-8">
+            <div class="mb-6">
+                <span class="text-6xl">🏆</span>
+            </div>
+            <h2 class="text-4xl font-bold text-green-700 mb-4">Molt bona feina!</h2>
+            <p id="final-score" class="text-2xl mb-8 font-medium">Has completat aquesta ronda amb èxit.</p>
+            <button onclick="startNextRound()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-10 rounded-2xl transition-all transform hover:scale-105 shadow-lg">
+                Continuar jugant (Ronda nova)
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer / Admin -->
+    <footer class="mt-12 w-full max-w-3xl mb-12">
+        <div class="bg-white rounded-xl p-4 card-shadow border border-gray-100 opacity-60 hover:opacity-100 transition-opacity">
+            <button onclick="toggleAdmin()" class="text-gray-500 text-sm flex items-center gap-2">
+                <span>⚙️</span> Panell de control del mestre
+            </button>
+            <div id="admin-panel" class="hidden mt-6 border-t pt-4">
+                <h3 class="font-bold text-gray-700 mb-3 text-lg">Afegir situació personalitzada:</h3>
+                <label class="block text-sm text-gray-500 mb-1">Diàleg (utilitza — per als guions):</label>
+                <textarea id="new-dialogue" class="w-full p-3 border rounded-xl mb-3 h-32" placeholder="Exemple: — Bon dia! — Què voldrà?..."></textarea>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Resposta correcta:</label>
+                        <input id="new-answer" type="text" class="w-full p-2 border rounded-lg" placeholder="A la farmàcia">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Opcions incorrectes (separades per comes):</label>
+                        <input id="new-distractors" type="text" class="w-full p-2 border rounded-lg" placeholder="Al parc, Al banc, Al cinema">
+                    </div>
+                </div>
+                <button onclick="addNewSituation()" class="w-full bg-blue-600 text-white font-bold py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-md">Guardar i reiniciar joc</button>
+            </div>
+        </div>
+    </footer>
+
+    <div id="feedback-msg" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 px-10 py-5 rounded-2xl text-white font-bold opacity-0 transition-all pointer-events-none text-xl shadow-2xl z-50">
+    </div>
+
+    <script>
+        // Base de dades amb 10 situacions variades
+        let database = [
+            {
+                dialogue: "<span class='speaker-a'>— Bon dia, senyora! Em pot posar un quilo de pomes de les vermelles, si us plau?</span><br><span class='speaker-b'>— I tant, alguna cosa més? Avui tenim les taronges molt dolces i a bon preu.</span><br><span class='speaker-a'>— Doncs posi'm també mig quilo de taronges i aquella lletuga d'allà.</span><br><span class='speaker-b'>— Molt bé. En total són vuit euros amb cinquanta cèntims. Pagarà en efectiu o amb targeta?</span>",
+                correct: "A la fruiteria / Mercat",
+                options: ["A la fruiteria / Mercat", "Al gimnàs", "A la biblioteca", "A la perruqueria"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Hola, porto dos dies amb molta tos i em fa mal el pit quan respiro.</span><br><span class='speaker-b'>— Teniu febre? Heu pres algun medicament aquest matí?</span><br><span class='speaker-a'>— No tinc febre, però em sento molt cansat i no tinc gaire gana.</span><br><span class='speaker-b'>— D'acord, passi darrere la cortina, tregui's la samarreta i l'auscultaré per veure com estan els pulmons.</span>",
+                correct: "Al metge",
+                options: ["Al metge", "A la farmàcia", "A la policia", "A l'escola"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Perdoneu, estic buscant un llibre de gramàtica catalana per a principiants.</span><br><span class='speaker-b'>— Sí, els tenim a la segona planta, a la secció de llengües. El vol per estudiar aquí o per emportar-se'l?</span><br><span class='speaker-a'>— M'agradaria portar-lo a casa. Encara no tinc el carnet, què haig de fer?</span><br><span class='speaker-b'>— Només necessito el seu DNI o passaport i li faré el carnet en un moment. És gratuït.</span>",
+                correct: "A la biblioteca",
+                options: ["A la biblioteca", "A la llibreria", "A l'oficina de correus", "Al banc"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Bona tarda. Tenim una reserva a nom de la família Martínez per a quatre persones.</span><br><span class='speaker-b'>— Hola, bona tarda. Deixin-me comprovar... Sí, aquí la tinc. Una taula a prop de la finestra, oi?</span><br><span class='speaker-a'>— Sí, si us plau. Ens podrien portar la carta de vins i el menú infantil?</span><br><span class='speaker-b'>— I tant! Segueixin-me, els acompanyo a la seva taula. Ara mateix els porto l'aigua.</span>",
+                correct: "Al restaurant",
+                options: ["Al restaurant", "A l'hotel", "Al cinema", "A una festa"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Bon dia, volia enviar aquest paquet a Itàlia. Com ho haig de fer?</span><br><span class='speaker-b'>— Primer l'hem de pesar. Posi'l sobre la bàscula, si us plau. Són dos quilos exactes.</span><br><span class='speaker-a'>— Val, i quant trigarà a arribar? És un regal d'aniversari i és urgent.</span><br><span class='speaker-b'>— Si l'envia per correu certificat urgent, arribarà en tres dies. Ha d'omplir aquest formulari amb l'adreça.</span>",
+                correct: "A Correus",
+                options: ["A Correus", "A l'aeroport", "A l'estació de bus", "A la recepció"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Perdoneu, aquest xandall és de la meva talla però m'agradaria provar-me'l.</span><br><span class='speaker-b'>— I tant, els emprovadors són al final del passadís, a la dreta.</span><br><span class='speaker-a'>— Moltes gràcies. I si no em va bé, el podré canviar?</span><br><span class='speaker-b'>— Sí, té 15 dies per fer devolucions amb el tiquet de compra.</span>",
+                correct: "A una botiga de roba",
+                options: ["A una botiga de roba", "Al museu", "A la bugaderia", "Al pavelló d'esports"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Tinc hora per tallar-me les puntes i tenyir-me de color castany.</span><br><span class='speaker-b'>— Hola, Carme! Passa i seu. Vols una revista o un cafè mentre esperes?</span><br><span class='speaker-a'>— No, gràcies, estic bé. Per cert, quin xampú em recomanes per al cabell sec?</span><br><span class='speaker-b'>— Ara quan anem al rentacaps te n'ensenyaré un de nou que fa molt bona olor.</span>",
+                correct: "A la perruqueria",
+                options: ["A la perruqueria", "A la perfumeria", "A l'hospital", "A l'esteticista"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Hola, em podria donar alguna cosa per al mal de gola?</span><br><span class='speaker-b'>— Té recepta del metge o vol uns caramels naturals?</span><br><span class='speaker-a'>— No tinc recepta, voldria alguna cosa suau per suavitzar la gola.</span><br><span class='speaker-b'>— Provi aquest xarop de mel i llimona. Posi's també aquest termòmetre per si té febre.</span>",
+                correct: "A la farmàcia",
+                options: ["A la farmàcia", "Al dentista", "Al laboratori", "A la cuina"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Dos bitllets per a la pel·lícula de les vuit, si us plau.</span><br><span class='speaker-b'>— Els volen a la fila zero o prefereixen més enrere?</span><br><span class='speaker-a'>— Millor al mig. Tenim algun descompte amb el carnet jove?</span><br><span class='speaker-b'>— Sí, són dos euros menys per bitllet. Recordeu que no es pot entrar menjar de fora.</span>",
+                correct: "Al cinema",
+                options: ["Al cinema", "Al teatre", "A un concert", "A l'estadi"]
+            },
+            {
+                dialogue: "<span class='speaker-a'>— Bon dia, voldria fer un ingrés en aquest número de compte.</span><br><span class='speaker-b'>— D'acord, em deixa el seu DNI? Vol el comprovant en paper o per correu electrònic?</span><br><span class='speaker-a'>— En paper, si us plau. També voldria saber si el caixer de fora funciona.</span><br><span class='speaker-b'>— Ara mateix no, estan fent manteniment, però pot fer qualsevol operació aquí a la finestreta.</span>",
+                correct: "Al banc",
+                options: ["Al banc", "A l'ajuntament", "A la gestoria", "A la policia"]
+            }
+        ];
+
+        let situations = [];
+        let currentQuestion = 0;
+        let score = 0;
+        let streak = 0;
+        let gameActive = true;
+
+        const dialogueBox = document.getElementById('dialogue-box');
+        const optionsContainer = document.getElementById('options-container');
+        const progressText = document.getElementById('progress-text');
+        const scoreText = document.getElementById('score-text');
+        const streakText = document.getElementById('streak-text');
+        const gameContainer = document.getElementById('game-container');
+        const resultContainer = document.getElementById('result-container');
+        const feedbackMsg = document.getElementById('feedback-msg');
+
+        // Funció per barrejar un array (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function initGame() {
+            // Cada vegada que s'inicia o es reinicia, barregem la base de dades
+            situations = shuffle([...database]);
+            currentQuestion = 0;
+            gameActive = true;
+            gameContainer.classList.remove('hidden');
+            resultContainer.classList.add('hidden');
+            updateUI();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentQuestion >= situations.length) {
+                endRound();
+                return;
+            }
+
+            const q = situations[currentQuestion];
+            progressText.innerText = `Situació ${currentQuestion + 1} de ${situations.length}`;
+            
+            // Animació de canvi de text
+            dialogueBox.style.opacity = 0;
+            setTimeout(() => {
+                dialogueBox.innerHTML = q.dialogue;
+                dialogueBox.style.opacity = 1;
+            }, 200);
+            
+            const shuffledOptions = shuffle([...q.options]);
+            
+            optionsContainer.innerHTML = '';
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.className = "bg-white border-2 border-green-400 hover:bg-green-500 hover:text-white text-green-700 font-bold py-4 px-6 rounded-2xl transition-all transform hover:-translate-y-1 shadow-sm active:scale-95 text-lg";
+                btn.onclick = () => checkAnswer(opt, q.correct);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selected, correct) {
+            if (!gameActive) return;
+
+            if (selected === correct) {
+                score++;
+                streak++;
+                showFeedback("Molt bé! ✨", "bg-green-500");
+            } else {
+                streak = 0;
+                showFeedback("Era: " + correct, "bg-orange-500");
+            }
+
+            updateUI();
+            currentQuestion++;
+            
+            gameActive = false;
+            setTimeout(() => {
+                gameActive = true;
+                showQuestion();
+            }, 2200);
+        }
+
+        function showFeedback(text, colorClass) {
+            feedbackMsg.innerText = text;
+            feedbackMsg.className = `fixed bottom-10 left-1/2 transform -translate-x-1/2 px-10 py-5 rounded-2xl text-white font-bold transition-all ${colorClass} opacity-100 scale-110`;
+            
+            setTimeout(() => {
+                feedbackMsg.classList.remove('opacity-100', 'scale-110');
+                feedbackMsg.classList.add('opacity-0');
+            }, 2000);
+        }
+
+        function updateUI() {
+            scoreText.innerText = `Total: ${score}`;
+            streakText.innerText = `Ratxa: ${streak} 🔥`;
+            if (streak === 0) streakText.classList.add('opacity-50');
+            else streakText.classList.remove('opacity-50');
+        }
+
+        function endRound() {
+            gameContainer.classList.add('hidden');
+            resultContainer.classList.remove('hidden');
+            document.getElementById('final-score').innerText = `Has encertat ${score} situacions en total. Vols continuar practicant?`;
+        }
+
+        function startNextRound() {
+            // Reiniciem la llista barrejada per a una experiència infinita
+            initGame();
+        }
+
+        function resetGame() {
+            score = 0;
+            streak = 0;
+            initGame();
+        }
+
+        // Admin
+        function toggleAdmin() {
+            document.getElementById('admin-panel').classList.toggle('hidden');
+        }
+
+        function addNewSituation() {
+            const diag = document.getElementById('new-dialogue').value;
+            const ans = document.getElementById('new-answer').value;
+            const distInput = document.getElementById('new-distractors').value;
+
+            if (diag && ans && distInput) {
+                const dists = distInput.split(',').map(d => d.trim());
+                database.push({
+                    dialogue: diag.replace(/\n/g, '<br>'),
+                    correct: ans,
+                    options: [ans, ...dists]
+                });
+                
+                alert("Nova situació afegida a la base de dades infinita!");
+                document.getElementById('new-dialogue').value = '';
+                document.getElementById('new-answer').value = '';
+                document.getElementById('new-distractors').value = '';
+                resetGame(); 
+            } else {
+                alert("Omple tots els camps.");
+            }
+        }
+
+        window.onload = initGame;
+    </script>
+</body>
+</html>
